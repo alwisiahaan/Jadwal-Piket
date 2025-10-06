@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jadwal Piket</title>
+  <meta name="description" content="Aplikasi kecil untuk membuat dan mencetak jadwal piket. Tanpa framework, siap deploy ke Vercel." />
+  <style>
+    :root{
+      --bg:#0f1220; --panel:#141832; --card:#0e1530; --ink:#e9ecff; --muted:#9aa4c7; --accent:#76a9ff; --accent2:#21d4a3; --danger:#ff6b6b; --border:#233155; --radius:16px
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 800px at 80% -10%, #1e2550 0%, var(--bg) 40%), var(--bg);color:var(--ink);font:15px/1.55 Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, Helvetica, sans-serif}
+    a{color:#9cc3ff}
+    header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg, rgba(15,18,32,.95), rgba(15,18,32,.85));backdrop-filter:saturate(140%) blur(6px); border-bottom:1px solid var(--border)}
+    .bar{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px 20px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:36px;height:36px;border-radius:12px;background:conic-gradient(from 180deg,#76a9ff,#21d4a3,#a78bfa,#76a9ff)}
+    h1{margin:0;font-size:18px}
+    .wrap{max-width:1100px;margin:auto;padding:18px}
+    .panel{border:1px solid var(--border);background:linear-gradient(180deg,var(--panel),#0c1130);border-radius:var(--radius);padding:16px}
+    .grid{display:grid;gap:12px}
+    .grid.cols-2{grid-template-columns:2fr 3fr}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+
+    label{font-size:13px;color:var(--muted)}
+    input, textarea, select{width:100%;background:#0b1127;color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:10px}
+    textarea{min-height:72px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+    .actions{display:flex;flex-wrap:wrap;gap:10px}
+    button{appearance:none;background:#0b1127;border:1px solid var(--border);color:var(--ink);padding:10px 14px;border-radius:12px;cursor:pointer}
+    button.primary{background:linear-gradient(180deg,#1e2a4f,#131a35)}
+    button.warn{border-color:#3b1e2a;background:linear-gradient(180deg,#3b1e2a,#2a1420)}
+    .hint{color:var(--muted);font-size:13px}
+
+    .table{overflow:auto;border:1px solid var(--border);border-radius:14px}
+    table{width:100%;border-collapse:collapse;min-width:720px}
+    th,td{border-bottom:1px solid var(--border);padding:10px;text-align:left}
+    thead th{position:sticky;top:0;background:#0b1127}
+    tr:nth-child(even){background:rgba(255,255,255,.02)}
+    .today{outline:2px dashed var(--accent2);outline-offset:-4px}
+
+    footer{padding:18px;text-align:center;color:var(--muted)}
+
+    @media (max-width: 980px){
+      .grid.cols-2{grid-template-columns:1fr}
+      .row{grid-template-columns:1fr}
+    }
+
+    @media print{
+      header,.panel.controls,.actions,.hint{display:none !important}
+      body{background:#fff;color:#000}
+      .table{border:none}
+      table{min-width:auto}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Jadwal Piket</h1>
+          <div class="hint">Generator jadwal mingguan • cetak/unduh PDF dengan Ctrl/Cmd+P</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="window.print()">Cetak / Simpan PDF</button>
+        <button onclick="downloadCSV()">Unduh CSV</button>
+        <button onclick="uploadCSV()">Impor CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="panel controls">
+      <div class="grid cols-2">
+        <div>
+          <label>Nama Petugas (pisahkan dengan koma)</label>
+          <textarea id="names" placeholder="Alwi, Sinta, Rudi, Bimo">Alwi, Sinta, Rudi, Bimo</textarea>
+          <div class="row">
+            <div>
+              <label>Tanggal Mulai</label>
+              <input id="start" type="date" />
+            </div>
+            <div>
+              <label>Jumlah Minggu</label>
+              <input id="weeks" type="number" min="1" value="4" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Hari Kerja</label>
+              <select id="workdays" multiple>
+                <option value="1" selected>Senin</option>
+                <option value="2" selected>Selasa</option>
+                <option value="3" selected>Rabu</option>
+                <option value="4" selected>Kamis</option>
+                <option value="5" selected>Jumat</option>
+                <option value="6">Sabtu</option>
+                <option value="0">Minggu</option>
+              </select>
+              <div class="hint">Tahan Ctrl/Cmd untuk pilih lebih dari satu hari</div>
+            </div>
+            <div>
+              <label>Rotasi / Hari</label>
+              <select id="mode">
+                <option value="daily" selected>1 orang per hari (rotasi)</option>
+                <option value="pair">2 orang per hari (berpasangan)</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:10px">
+            <button class="primary" onclick="generate()">Generate Jadwal</button>
+            <button onclick="clearTable()">Kosongkan</button>
+          </div>
+        </div>
+        <div>
+          <label>Catatan / Aturan</label>
+          <textarea id="notes" placeholder="• Datang 10 menit sebelum jam kerja
+• Serah-terima ke petugas berikutnya
+• Pastikan kebersihan area & checklist harian">• Datang 10 menit sebelum jam kerja
+• Serah-terima ke petugas berikutnya
+• Pastikan kebersihan area & checklist harian</textarea>
+          <div class="hint" style="margin-top:8px">Klik nama di tabel untuk edit cepat. Sorotan hijau menandai hari ini.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="table">
+        <table id="schedule">
+          <thead>
